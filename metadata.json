@@ -1,0 +1,6 @@
+{
+  "name": "LeadHarbor — Yelp Scraper",
+  "description": "Standalone server-side Yelp scraper pipeline with HTTP-first cheerio extraction, optional Playwright fallback, job tracking, and RFC-4180 CSV export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
