@@ -66,7 +66,11 @@ interface PlaywrightBrowserLike {
 
 interface PlaywrightModuleLike {
   chromium: {
-    launch(options?: { headless?: boolean; args?: string[] }): Promise<PlaywrightBrowserLike>;
+    launch(options?: {
+      headless?: boolean;
+      executablePath?: string;
+      args?: string[];
+    }): Promise<PlaywrightBrowserLike>;
   };
 }
 
@@ -136,8 +140,16 @@ export function loadScraperConfig(): ScraperConfig {
     }
   }
 
+  const envPlaywright = process.env.YELP_USE_PLAYWRIGHT?.trim().toLowerCase();
+  const usePlaywright =
+    envPlaywright === 'true'
+      ? true
+      : envPlaywright === 'false'
+      ? false
+      : Boolean(process.env.VERCEL);
+
   return {
-    usePlaywright: String(process.env.YELP_USE_PLAYWRIGHT || '').toLowerCase() === 'true',
+    usePlaywright,
     proxyUrl,
     minDelayMs: Math.max(500, Number(process.env.YELP_MIN_DELAY_MS) || 2500),
     maxDelayMs: Math.max(1000, Number(process.env.YELP_MAX_DELAY_MS) || 6000),
@@ -977,21 +989,68 @@ export class YelpScraperEngine {
 
   private async ensurePlaywrightContext(): Promise<PlaywrightContextLike> {
     if (this.context) return this.context;
-    const moduleName = 'playwright';
-    let pw: PlaywrightModuleLike;
-    try {
-      pw = (await import(/* @vite-ignore */ moduleName)) as PlaywrightModuleLike;
-    } catch {
+
+    // 1. Serverless / Vercel path: playwright-core + @sparticuz/chromium
+    if (process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME) {
+      const [{ chromium: pwChromium }, sparticuzModule] = await Promise.all([
+        import('playwright-core'),
+        import('@sparticuz/chromium'),
+      ]);
+      const sparticuz = sparticuzModule.default;
+      const executablePath = await sparticuz.executablePath();
+      const args = Array.from(new Set([...sparticuz.args, '--disable-dev-shm-usage']));
+
+      this.browser = (await pwChromium.launch({
+        headless: true,
+        executablePath,
+        args,
+      })) as PlaywrightBrowserLike;
+    } else {
+      // 2. Railway / Docker / local path: full playwright first, then playwright-core + @sparticuz/chromium
+      let launched = false;
+      try {
+        const moduleName = 'playwright';
+        const pw = (await import(/* @vite-ignore */ moduleName)) as PlaywrightModuleLike;
+        this.browser = await pw.chromium.launch({
+          headless: true,
+          args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
+        });
+        launched = true;
+      } catch {
+        // Fall through to playwright-core + @sparticuz/chromium
+      }
+
+      if (!launched) {
+        try {
+          const [{ chromium: pwChromium }, sparticuzModule] = await Promise.all([
+            import('playwright-core'),
+            import('@sparticuz/chromium'),
+          ]);
+          const sparticuz = sparticuzModule.default;
+          const executablePath = await sparticuz.executablePath();
+          this.browser = (await pwChromium.launch({
+            headless: true,
+            executablePath,
+            args: Array.from(new Set([...sparticuz.args, '--disable-dev-shm-usage'])),
+          })) as PlaywrightBrowserLike;
+        } catch (err) {
+          throw new BlockedError(
+            `YELP_USE_PLAYWRIGHT=true is set, but Chromium could not launch: ${
+              err instanceof Error ? err.message : String(err)
+            }. On Docker/Railway build with --build-arg INSTALL_PLAYWRIGHT=true, or configure YELP_PROXY_URL.`,
+            null
+          );
+        }
+      }
+    }
+
+    if (!this.browser) {
       throw new BlockedError(
-        'YELP_USE_PLAYWRIGHT=true is set, but the "playwright" package/Chromium binary is not installed in this runtime. Build the Docker image with --build-arg INSTALL_PLAYWRIGHT=true or configure YELP_PROXY_URL.',
+        'Playwright Chromium browser failed to initialize.',
         null
       );
     }
 
-    this.browser = await pw.chromium.launch({
-      headless: true,
-      args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
-    });
     this.context = await this.browser.newContext({
       userAgent: this.userAgent,
       locale: 'en-US',
@@ -1017,16 +1076,17 @@ export class YelpScraperEngine {
 
     const response = await page.goto(url, {
       waitUntil: 'domcontentloaded',
-      timeout: this.config.requestTimeoutMs + 10_000,
+      timeout: this.config.requestTimeoutMs + 15_000,
     });
-    await page.waitForTimeout(1500);
+    // Allow client-side JS / challenge redirect to settle briefly
+    await page.waitForTimeout(3000);
     const status = response ? response.status() : 200;
     const html = await page.content();
 
     const challenge = detectChallenge(html, status);
     if (challenge.blocked) {
       throw new BlockedError(
-        `Playwright fallback also encountered bot protection: ${challenge.reason}`,
+        `Playwright Chromium fallback also encountered bot protection: ${challenge.reason}`,
         status
       );
     }

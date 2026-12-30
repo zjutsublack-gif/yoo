@@ -588,18 +588,14 @@ export default function App() {
                       'Yelp returned a WAF or CAPTCHA challenge for this server IP address.'}
                   </p>
                   <p className="text-xs text-amber-800/90 dark:text-amber-300/80 leading-relaxed">
-                    Cloud, Vercel, and Railway datacenter IP ranges are frequently rate-limited by
-                    Yelp WAF. To scrape live pages reliably, set{' '}
+                    Cloud, Vercel (including US region <code className="font-mono">iad1</code>), and
+                    Railway datacenter IP ranges are frequently rate-limited by Yelp’s DataDome WAF
+                    even when Playwright Chromium runs. For reliable live scraping, set{' '}
                     <code className="font-mono bg-amber-100 dark:bg-amber-900/60 px-1 py-0.5 rounded">
                       YELP_PROXY_URL
                     </code>{' '}
-                    to a residential or ISP proxy in your deployment environment variables. On
-                    Railway/Docker you can also enable{' '}
-                    <code className="font-mono bg-amber-100 dark:bg-amber-900/60 px-1 py-0.5 rounded">
-                      YELP_USE_PLAYWRIGHT=true
-                    </code>{' '}
-                    (built with <code className="font-mono">--build-arg INSTALL_PLAYWRIGHT=true</code>
-                    ). You can also test HTML extraction offline via{' '}
+                    to a residential or ISP proxy in your environment variables. You can also test
+                    HTML extraction offline via{' '}
                     <button
                       type="button"
                       onClick={() => setActiveTab('parser')}

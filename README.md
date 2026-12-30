@@ -78,19 +78,20 @@ railway.json                         # Railway deploy & healthcheck config
 
 ## Deploying to Vercel
 
-This project includes a ready-to-deploy `vercel.json` and serverless Express entrypoint (`api/index.ts`).
+This project includes a ready-to-deploy `vercel.json` pinned to **US East (`iad1`)** and a serverless Express entrypoint (`api/index.ts`) with **`playwright-core` + `@sparticuz/chromium` enabled automatically**.
 
 1. Push this repository to GitHub (or run `npx vercel` locally).
 2. Import the repo in **Vercel**. It will automatically use:
+   - **Region**: `iad1` (US East, Washington D.C.)
    - **Build Command**: `vite build`
    - **Output Directory**: `dist`
-   - **API / Health routes**: `/api/*` and `/health` routed to `api/index.ts` (bundles `tests/fixtures/**`, 60s `maxDuration`).
-3. Add optional environment variables in **Project Settings → Environment Variables**:
-   - `YELP_PROXY_URL` — Residential/ISP proxy URL (recommended, since Vercel datacenter IPs are also blocked by Yelp's DataDome WAF).
-   - Keep `YELP_USE_PLAYWRIGHT=false` on Vercel (full Chromium exceeds standard serverless limits; use Railway/Docker for Playwright).
+   - **API / Health routes**: `/api/*` and `/health` routed to `api/index` (`maxDuration: 60`, `memory: 1024`, bundles `tests/fixtures/**` and `node_modules/@sparticuz/chromium/bin/**`).
+3. **Playwright on Vercel**:
+   - Enabled by default on Vercel via `playwright-core` + `@sparticuz/chromium` (set `YELP_USE_PLAYWRIGHT=false` if you want HTTP-only mode).
+   - Add `YELP_PROXY_URL` (residential/ISP proxy URL) in **Project Settings → Environment Variables** if Yelp's DataDome WAF still challenges Vercel's US datacenter IP.
 4. **Serverless behavior notes**:
    - On Vercel, `POST /api/scrape` runs inside the request lifecycle (capped at 3 pages per job to fit serverless timeouts) and returns the completed/blocked `job` directly.
-   - Temporary job history is saved to `/tmp/leadharbor/jobs.json` (ephemeral across cold starts). CSV export also runs directly from the loaded results in the browser so downloads always work reliably.
+   - Temporary job history is saved to `/tmp/leadharbor/jobs.json` (ephemeral across cold starts). CSV export runs directly from the loaded results in the browser so downloads always work reliably.
 
 ## Deploying to Railway
 
