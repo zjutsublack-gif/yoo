@@ -1,5 +1,6 @@
 import { Play, ShieldAlert } from 'lucide-react';
 import { useState } from 'react';
+import { readJsonResponse } from '../lib/format';
 import type { DetailEnrichmentResult, ParseResult } from '../scraper/types';
 import { ResultsTable } from './ResultsTable';
 
@@ -26,9 +27,9 @@ export function ParserCheckView({ onLoadFixtureToPipeline }: ParserCheckViewProp
     setLoadingFixture(true);
     try {
       const res = await fetch('/api/parser/test');
-      const data = await res.json();
+      const data = await readJsonResponse<FixtureTestResponse & { error?: string }>(res);
       if (!res.ok) throw new Error(data.error || 'Fixture check failed.');
-      setFixtureResult(data as FixtureTestResponse);
+      setFixtureResult(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to run fixture check.');
     } finally {
@@ -49,9 +50,9 @@ export function ParserCheckView({ onLoadFixtureToPipeline }: ParserCheckViewProp
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ html: customHtml }),
       });
-      const data = await res.json();
+      const data = await readJsonResponse<ParseResult & { error?: string }>(res);
       if (!res.ok) throw new Error(data.error || 'Preview parse failed.');
-      setCustomResult(data as ParseResult);
+      setCustomResult(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to parse pasted HTML.');
     } finally {

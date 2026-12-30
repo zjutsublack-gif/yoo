@@ -15,7 +15,7 @@ import {
   loadScraperConfig,
   parseDetailPageHtml,
   parseSearchPageHtml,
-} from '../scraper/yelpScraper';
+} from '../scraper/yelpScraper.js';
 
 const MAX_STORED_JOBS = 40;
 

@@ -1,6 +1,23 @@
 import type { YelpLead } from '../scraper/types';
 
 /**
+ * Safely parses a fetch Response as JSON, surfacing plain-text server errors
+ * (e.g., Vercel 500/504 pages) cleanly instead of throwing a SyntaxError.
+ */
+export async function readJsonResponse<T = Record<string, unknown>>(res: Response): Promise<T> {
+  const raw = await res.text();
+  if (!raw) {
+    throw new Error(`Server returned an empty response (HTTP ${res.status}).`);
+  }
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    const snippet = raw.replace(/\s+/g, ' ').trim().slice(0, 180);
+    throw new Error(`Server error (HTTP ${res.status}): ${snippet}`);
+  }
+}
+
+/**
  * Validates that a URL uses http: or https: before rendering it in an anchor href.
  */
 export function safeExternalUrl(raw: string | null | undefined): string | null {

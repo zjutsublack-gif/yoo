@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import express from 'express';
 import path from 'node:path';
-import { createApp } from './src/serverApp';
+import { createApp } from './src/serverApp.js';
 
 function resolveListenOptions(): { port: number; host: string } {
   const args = process.argv.slice(2);

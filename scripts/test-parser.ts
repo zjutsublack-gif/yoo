@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { leadsToCsv } from '../src/scraper/csv';
+import { leadsToCsv } from '../src/scraper/csv.js';
 import {
   buildSearchUrl,
   detectChallenge,
   parseDetailPageHtml,
   parseSearchPageHtml,
-} from '../src/scraper/yelpScraper';
+} from '../src/scraper/yelpScraper.js';
 
 const fixturesDir = path.resolve(process.cwd(), 'tests', 'fixtures');
 const searchHtml = fs.readFileSync(path.join(fixturesDir, 'yelp-search-sample.html'), 'utf8');

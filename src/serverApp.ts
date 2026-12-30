@@ -2,14 +2,14 @@ import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
-import { JobStore } from './jobs/jobStore';
-import { buildSafeCsvFilename, leadsToCsv } from './scraper/csv';
+import { JobStore } from './jobs/jobStore.js';
+import { buildSafeCsvFilename, leadsToCsv } from './scraper/csv.js';
 import {
   detectChallenge,
   loadScraperConfig,
   parseDetailPageHtml,
   parseSearchPageHtml,
-} from './scraper/yelpScraper';
+} from './scraper/yelpScraper.js';
 
 const scrapeSchema = z.object({
   term: z.string().trim().min(1, 'Keyword or category is required.').max(120),
@@ -201,6 +201,20 @@ export function createApp() {
     const result = parseSearchPageHtml(parsed.data.html, 200);
     res.json(result);
   });
+
+  app.use(
+    (
+      err: unknown,
+      _req: express.Request,
+      res: express.Response,
+      _next: express.NextFunction
+    ) => {
+      const message = err instanceof Error ? err.message : 'Unexpected server error.';
+      if (!res.headersSent) {
+        res.status(500).json({ error: message });
+      }
+    }
+  );
 
   return app;
 }

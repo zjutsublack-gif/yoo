@@ -14,7 +14,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { HistoryView } from './components/HistoryView';
 import { ParserCheckView } from './components/ParserCheckView';
 import { ResultsTable } from './components/ResultsTable';
-import { formatElapsed, leadsToTsv, statusLabel, statusTextTone } from './lib/format';
+import {
+  formatElapsed,
+  leadsToTsv,
+  readJsonResponse,
+  statusLabel,
+  statusTextTone,
+} from './lib/format';
 import { buildSafeCsvFilename, leadsToCsv } from './scraper/csv';
 import type { ScrapeJob, ScrapeJobSummary } from './scraper/types';
 
@@ -171,7 +177,11 @@ export default function App() {
           enrichDetails,
         }),
       });
-      const data = await res.json();
+      const data = await readJsonResponse<{
+        jobId?: string;
+        job?: ScrapeJob;
+        error?: string;
+      }>(res);
       if (!res.ok) {
         setFormError(data.error || 'Could not start scrape job.');
         return;
@@ -179,15 +189,15 @@ export default function App() {
 
       if (data.job) {
         // Serverless runtimes (e.g., Vercel) return the completed job directly
-        setCurrentJob(data.job as ScrapeJob);
+        setCurrentJob(data.job);
         setActiveTab('pipeline');
         void fetchHistory();
         return;
       }
 
-      const jobRes = await fetch(`/api/jobs/${encodeURIComponent(data.jobId)}`);
+      const jobRes = await fetch(`/api/jobs/${encodeURIComponent(data.jobId ?? '')}`);
       if (jobRes.ok) {
-        const job = (await jobRes.json()) as ScrapeJob;
+        const job = await readJsonResponse<ScrapeJob>(jobRes);
         setCurrentJob(job);
         setActiveTab('pipeline');
         void fetchHistory();
@@ -219,12 +229,12 @@ export default function App() {
     setFormError(null);
     try {
       const res = await fetch('/api/scrape/fixture', { method: 'POST' });
-      const data = await res.json();
-      if (!res.ok) {
+      const data = await readJsonResponse<{ job?: ScrapeJob; error?: string }>(res);
+      if (!res.ok || !data.job) {
         setFormError(data.error || 'Unable to parse sample fixture.');
         return;
       }
-      setCurrentJob(data.job as ScrapeJob);
+      setCurrentJob(data.job);
       setTerm('Fixture Sample');
       setLocation('Austin, TX');
       setSearchFilter('');
